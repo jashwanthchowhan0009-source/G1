@@ -5,6 +5,7 @@
 // (or set TELEGRAM_OWNER_ID). Telegram must send the secret header G1 registered; nothing else gets in.
 
 import { createHash } from 'node:crypto';
+import { linkChat } from './phone.js';
 import { runAgent, transcribe, nextRun } from './agent.js';
 import { createStore, getJson, setJson } from './store.js';
 
@@ -60,7 +61,7 @@ export async function telegram(request, env, fetchImpl = fetch) {
     const hook = `https://${request.headers.get('x-forwarded-host') || request.headers.get('host')}/api/telegram`;
     const set = await tg(env, fetchImpl, 'setWebhook', { url: hook, secret_token: webhookSecret(env.TELEGRAM_BOT_TOKEN), allowed_updates: ['message'], drop_pending_updates: true });
     const me = await tg(env, fetchImpl, 'getMe', {});
-    await tg(env, fetchImpl, 'setMyCommands', { commands: [{ command: 'start', description: 'What G1 can do' }, { command: 'tasks', description: 'Upcoming reminders and checks' }, { command: 'reset', description: 'Start a fresh conversation' }] });
+    await tg(env, fetchImpl, 'setMyCommands', { commands: [{ command: 'start', description: 'What G1 can do' }, { command: 'tasks', description: 'Upcoming reminders and checks' }, { command: 'reset', description: 'Start a fresh conversation' }, { command: 'link', description: 'Link your phone: /link 123456 (code from the G1 app)' }] });
     return json({ ok: Boolean(set.ok), webhook: hook, bot: me.result?.username ? '@' + me.result.username : null, error: set.ok ? undefined : set.description });
   }
 
@@ -108,6 +109,12 @@ export async function telegram(request, env, fetchImpl = fetch) {
       return json({ ok: true });
     }
     if (text === '/tasks') text = 'Mere upcoming reminders aur checks batao.';
+    const link = /^\/link\s+(\d{6})$/.exec(text);
+    if (link) {
+      const ok = await linkChat(store, link[1], chatId);
+      await sendText(env, fetchImpl, chatId, ok ? 'Phone link ho gaya. Ab "Papa ko call karo" ya "Ravi ko 200 bhejo" bolo, phone pe notification aayega.' : 'Code galat hai ya 10 minute se purana. G1 app mein naya code banao.');
+      return json({ ok: true });
+    }
 
     const { reply } = await runAgent({ env, store, chatId, text, fetchImpl });
     await sendText(env, fetchImpl, chatId, reply);

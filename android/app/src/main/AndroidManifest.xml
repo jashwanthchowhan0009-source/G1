@@ -13,6 +13,8 @@
     <!-- "Hey G1" while G1 is closed: an offline listener that runs on the phone only -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- G1 on Telegram: checks for tasks sent to this phone -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -75,6 +77,10 @@
             android:name=".WakeService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <service
+            android:name=".LinkService"
+            android:exported="false"
+            android:foregroundServiceType="remoteMessaging" />
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

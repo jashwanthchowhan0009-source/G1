@@ -13,6 +13,7 @@ import { createPlatform } from './platform.js';
 import { createVoice } from './voice/tts.js';
 import { createLive } from './voice/live.js';
 import { createGuard, PERMISSIONS } from './core/privacy.js';
+import { createPhoneLink } from './phonelink.js';
 import { createEars } from './voice/stt.js';
 import { createBloom, createCardView } from './ui.js';
 import { onNative, nativeCall, has as hasNative } from './native.js';
@@ -43,8 +44,8 @@ const T = (en, hin) => (hi() ? hin : en);
 // ---------- screen ----------
 const bloom = createBloom($('bloom'));
 const cardView = createCardView($('card'), {
-  onYes: () => (live.active ? live.answer('yes') : hear('yes')),
-  onNo: () => (live.active ? live.answer('no') : hear('no')),
+  onYes: () => (jobAnswer ? answerJob('yes') : live.active ? live.answer('yes') : hear('yes')),
+  onNo: () => (jobAnswer ? answerJob('no') : live.active ? live.answer('no') : hear('no')),
   labels: () => ({ yes: T('Yes, do it', 'Haan, karo'), no: T('No', 'Nahi') }),
 });
 
@@ -359,6 +360,53 @@ async function announce(item) {
   afterReply(null);
 }
 
+// ---------- G1 on Telegram: tasks sent there are done on this phone ----------
+let jobAnswer = null; // waiting for a yes/no on a task from Telegram
+async function answerJob(choice) {
+  const fn = jobAnswer;
+  jobAnswer = null;
+  cardView.show(null);
+  const done = await fn?.(choice);
+  if (done?.say) present({ say: done.say, card: done.card });
+}
+const phoneLink = createPhoneLink({
+  store,
+  skills,
+  ctx,
+  settings,
+  on: {
+    task: () => voice.unlock?.(),
+    confirm(confirm, answer) {
+      jobAnswer = answer;
+      present({ say: T(`From Telegram: ${confirm.say}`, `Telegram se: ${confirm.say}`), card: confirm.card || { type: 'confirm', title: confirm.say } });
+    },
+    done: (res) => res?.say && present({ say: T(`From Telegram: ${res.say}`, `Telegram se: ${res.say}`), card: res.card }),
+    linked: () => fillTelegram(),
+  },
+});
+function fillTelegram(code) {
+  const linked = phoneLink.linked();
+  $('tgLink').textContent = linked ? T('Unlink Telegram', 'Telegram unlink karo') : T('Link Telegram', 'Telegram link karo');
+  $('tgStatus').textContent = code
+    ? T(`Send this to your G1 bot on Telegram: /link ${code} (valid 10 minutes)`, `Telegram pe apne G1 bot ko bhejo: /link ${code} (10 minute tak chalega)`)
+    : linked
+      ? T('Linked. Tasks you send G1 on Telegram run on this phone.', 'Link ho gaya. Telegram pe bheje kaam is phone pe hote hain.')
+      : T('Text or send voice notes to G1 on Telegram; it uses this phone to call, pay, message and play.', 'Telegram pe G1 ko message ya voice note bhejo; wo is phone se call, payment, message aur music karta hai.');
+}
+$('tgLink').addEventListener('click', async () => {
+  try {
+    if (phoneLink.linked()) {
+      await phoneLink.unlink();
+      fillTelegram();
+    } else {
+      fillTelegram(await phoneLink.pair());
+    }
+  } catch (e) {
+    $('tgStatus').textContent = String(e.message || e);
+  }
+});
+onNative('jobs', () => phoneLink.poll());
+
 // ---------- live call ----------
 let liveDownUntil = 0;
 async function livePost(path, body) {
@@ -504,6 +552,7 @@ function fillSettings() {
   f.handsfree.checked = s.handsfree;
   f.live.checked = s.live !== false;
   fillPrivacy(s);
+  fillTelegram();
   f.provider.value = s.llm.provider;
   f.apiKey.value = s.llm.apiKey;
   f.model.value = s.llm.model;
@@ -630,5 +679,6 @@ async function boot() {
   globalThis.g1 = { brain, hear, settings, store, skills, voice, ears, get server() { return server; } };
   document.documentElement.dataset.ready = 'true';
   wakeUp(); // opened by "Hey G1"
+  phoneLink.start(); // tasks from Telegram
 }
 boot();

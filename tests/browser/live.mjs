@@ -135,6 +135,30 @@ await page.click('#mic');
 await waitFor(() => !document.getElementById('mic').classList.contains('live') && document.getElementById('screen').dataset.state === 'idle');
 console.log('live: hang up');
 
+// 6. A task sent on Telegram: the phone shows it, does it on Yes, and reports back
+const reports = [];
+let served = false;
+await page.route('**/api/phone', async (r) => {
+  if (r.request().method() === 'POST') {
+    reports.push(JSON.parse(r.request().postData()));
+    return r.fulfill({ json: { ok: true } });
+  }
+  const jobs = served ? [] : [{ id: 'j1', skill: 'pay_upi', args: { to: 'Papa', amount: 300 } }];
+  served = true;
+  return r.fulfill({ json: { linked: true, jobs } });
+});
+await page.evaluate(() => localStorage.setItem('g1:phoneLink', JSON.stringify({ device: 'dev-test', linked: true })));
+await page.reload();
+await waitFor(() => /Telegram/.test(document.getElementById('said').textContent));
+assert.equal(await page.evaluate(() => window.__opened.filter((u) => /am=300/.test(u)).length), 0, 'nothing paid before Yes');
+await page.evaluate(() => (document.getElementById('start').hidden = true));
+await page.locator('button.primary:visible').first().click();
+await waitFor(() => window.__opened.some((u) => /am=300/.test(u)));
+for (let i = 0; i < 30 && !reports.length; i++) await page.waitForTimeout(100);
+assert.equal(reports[0]?.done, 'j1');
+assert.equal(reports[0]?.ok, true);
+console.log('telegram task: shown, paid only after Yes, reported back');
+
 assert.deepEqual(errors, []);
 await browser.close();
 server.close();

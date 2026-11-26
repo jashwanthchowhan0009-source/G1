@@ -279,6 +279,26 @@ class G1Bridge(private val act: Activity, private val web: WebView) {
         .resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
         ?.activityInfo?.packageName == act.packageName
 
+    // ------------------------------------------------------------------ G1 on Telegram
+    /** The app linked (or unlinked) Telegram: keep checking for its tasks while G1 is closed. */
+    @JavascriptInterface
+    fun setLink(device: String) {
+        LinkService.setDevice(act, device)
+        if (device.isNotEmpty()) {
+            LinkService.send(act)
+            LinkService.send(act, LinkService.ACTION_PAUSE) // G1 is on screen: the app checks itself
+        } else {
+            act.stopService(Intent(act, LinkService::class.java))
+        }
+    }
+
+    /** Tasks from Telegram that arrived while G1 was closed (JSON array), handed over once. */
+    @JavascriptInterface
+    fun takeJobs(): String = LinkService.takePending(act)
+
+    /** MainActivity: a Telegram task notification was tapped. */
+    fun jobsArrived() = emit("jobs")
+
     /** MainActivity: the Home button was pressed while G1 is the home screen. */
     fun home() = emit("home")
 

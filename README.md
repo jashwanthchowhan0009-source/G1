@@ -177,3 +177,13 @@ Settings → Connections → **Hey G1, anytime** → Allow. G1 then listens for 
 - **You decide:** Settings → Privacy switches off calls, messages, payments, camera, location, web or memory one by one, or pauses every action.
 - **Everything is logged on the phone:** Settings → Privacy → What G1 did, or ask "G1, what did you do?".
 - **Before real users:** turn on billing for the Gemini API key. On the free tier Google may use prompts to improve its products and people may review them; on the paid tier it does not.
+
+### G1 on Telegram, hand in hand with your phone
+
+Text or voice-note G1 on Telegram ("Papa ko call karo", "Ravi ko 200 bhejo", "Spotify pe Arijit chalao"). G1 sends the task to your phone; you tap the notification, the phone does it (payments and messages still ask yes/no), and Telegram gets "✅ Phone: done".
+
+1. Telegram → @BotFather → /newbot → copy the token → Vercel → g-one → Settings → Environment Variables → `TELEGRAM_BOT_TOKEN`.
+2. Vercel → g-one → Storage → Create → Upstash Redis (free) → connect to the project.
+3. Redeploy, then open `https://g-one-two.vercel.app/api/telegram?setup=1` once.
+4. Send /start to your bot (the first person to message it becomes its only owner).
+5. G1 app → Settings → G1 on Telegram → Link Telegram → send the `/link 123456` it shows to the bot.

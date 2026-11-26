@@ -89,6 +89,7 @@ class MainActivity : Activity() {
         web.addJavascriptInterface(bridge, "G1Native")
         web.loadUrl(BuildConfig.G1_URL)
         if (WakeService.isEnabled(this)) WakeService.send(this) // "Hey G1" keeps working after G1 closes
+        LinkService.send(this) // Telegram tasks keep arriving after G1 closes
         handleWake(intent)
         Updater.check(this) // new version on GitHub? offer it
     }
@@ -97,6 +98,7 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) bridge.home() // Home pressed: back to G1's main screen
+        if (intent.getBooleanExtra(EXTRA_JOBS, false)) bridge.jobsArrived()
         handleWake(intent)
     }
 
@@ -131,12 +133,14 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (WakeService.isEnabled(this)) WakeService.send(this, WakeService.ACTION_PAUSE) // G1 on screen has the mic
+        LinkService.send(this, LinkService.ACTION_PAUSE)
         bridge.permissionsChanged()
     }
 
     override fun onStop() {
         bridge.stopListening(false)
         if (WakeService.isEnabled(this)) WakeService.send(this, WakeService.ACTION_RESUME)
+        LinkService.send(this, LinkService.ACTION_RESUME)
         super.onStop()
     }
 
@@ -168,5 +172,6 @@ class MainActivity : Activity() {
         const val REQ_WEB = 41
         const val REQ_BRIDGE = 42
         const val EXTRA_WAKE = "g1.wake"
+        const val EXTRA_JOBS = "g1.jobs"
     }
 }
