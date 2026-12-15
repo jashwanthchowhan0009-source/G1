@@ -152,3 +152,11 @@ test('with a Tavily key, search uses Tavily first', async () => {
   assert.equal(sent.body.query, 'gold rate today');
   assert.deepEqual([r.ok, r.via, r.answer, r.results[0].url], [true, 'tavily', 'Gold is about ₹7,800 a gram.', 'https://example.com/gold']);
 });
+
+test('tick without a bot token answers OK so the scheduled Action stays green', async () => {
+  const res = await tick(null, {}, () => { throw new Error('no network expected'); });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.ran, 0);
+});
