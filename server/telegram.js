@@ -127,7 +127,8 @@ export async function telegram(request, env, fetchImpl = fetch) {
 
 /** Runs due reminders and checks. Called every few minutes by GitHub Actions; safe for anyone to call. */
 export async function tick(_request, env, fetchImpl = fetch, now = new Date()) {
-  if (!env.TELEGRAM_BOT_TOKEN) return json({ ok: false, error: 'not configured' }, 503);
+  // No bot yet: nothing can be due, so answer OK instead of failing the scheduled GitHub Action every run.
+  if (!env.TELEGRAM_BOT_TOKEN) return json({ ok: true, skipped: 'TELEGRAM_BOT_TOKEN is not set', due: 0, ran: 0 });
   const store = createStore(env, fetchImpl);
   const due = (await store.cmd('ZRANGEBYSCORE', 'g1:tasks', '-inf', String(now.getTime()))) || [];
   let ran = 0;
